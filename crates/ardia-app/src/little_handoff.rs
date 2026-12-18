@@ -572,7 +572,7 @@ pub(crate) mod mac {
         little.then_some(window)
     }
 
-    fn app_link_launched(little: Option<WindowId>) {
+    pub(crate) fn app_link_launched(little: Option<WindowId>) {
         let Some(little) = little else {
             return;
         };
@@ -587,15 +587,18 @@ pub(crate) mod mac {
         if !on_main_thread() {
             return;
         }
+        app_link_launched(window_of(tab));
+    }
+
+    pub(crate) fn window_of(tab: Option<ardia_state::TabId>) -> Option<WindowId> {
         let coordinator = with(|h| h.coordinator.as_ref().and_then(ArcWeak::upgrade)).flatten();
-        let window = tab.zip(coordinator).and_then(|(tab, coordinator)| {
+        tab.zip(coordinator).and_then(|(tab, coordinator)| {
             coordinator
                 .store()
                 .snapshot()
                 .tab(tab.as_str())
                 .map(|t| t.window_id.clone())
-        });
-        app_link_launched(window);
+        })
     }
 
     fn background() -> bool {
