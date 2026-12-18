@@ -3010,7 +3010,7 @@ impl DropContext {
                 before: None,
             })],
             DropSpot::Tile(index) if listed_grid_drop(state) => {
-                pinned_row_messages(&moving, listed_grid_before(state, *index, &moving))
+                pinned_row_messages(&moving, listed_grid_before(state, index, &moving))
             }
             DropSpot::Tile(index) => {
                 let cells: Vec<&TabId> =
