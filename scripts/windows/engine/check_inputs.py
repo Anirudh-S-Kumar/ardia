@@ -127,7 +127,11 @@ def repo_rel(path):
     return os.path.relpath(full, root).replace(os.sep, '/')
 
 
-def script_inputs():
+def script_inputs(key):
+    skipped = set()
+    if os.path.exists(os.path.join(build.REPO, '.git')):
+        listing = key.git('ls-files', '-t', '-z').stdout
+        skipped = {os.fsdecode(entry[2:]) for entry in listing.split(b'\0') if entry.startswith(b'S ')}
     here = os.path.relpath(build.HERE, build.REPO).replace(os.sep, '/')
     pending = [f'{here}/{name}' for name in sorted(os.listdir(build.HERE)) if STEP_SCRIPT.match(name)]
     found = set()
@@ -155,7 +159,7 @@ def script_inputs():
             references += [(base, rest) for rest in re.findall(r'\$\{?' + name + r'\}?/([A-Za-z0-9_.@+-][A-Za-z0-9_./@+-]*)', text)]
         for base, rest in references:
             target = repo_rel(os.path.join(build.REPO, base, rest.rstrip('/.')))
-            if target and target != '.' and os.path.exists(build.checkout_path(target)):
+            if target and target != '.' and (target in skipped or os.path.exists(build.checkout_path(target))):
                 pending.append(target)
     return found
 
@@ -286,7 +290,7 @@ def declared_inputs(problems):
             problems.append(f'{where}: {field} is {declared[field]!r}, but series_win.py reads {wanted!r}')
     hashed = lambda path: path in plan.series or plan.counts(path)
     test_only = lambda path: key.test_only(plan.test_paths, path)
-    for script in sorted(script_inputs()):
+    for script in sorted(script_inputs(key)):
         if not hashed(script):
             problems.append(f'{where}: a Windows build step runs or sources {script}, which the Windows key does not hash')
     observed = observed_reads(problems)

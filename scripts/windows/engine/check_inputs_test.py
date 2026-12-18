@@ -200,6 +200,18 @@ class AcceptTest(unittest.TestCase):
         self.assertIn('runs or sources engine/patches/build/game-resource.sh', result.stdout)
         self.assertIn('runs or sources scripts/windows/engine/gn_defines.sh', result.stdout)
 
+    def test_a_build_step_cannot_hide_a_script_outside_the_sparse_checkout(self):
+        self.edit('scripts/windows/engine/04-series.sh', 'set -euo pipefail', 'set -euo pipefail\nsource "$AC_REPO/extra.sh"')
+        path = os.path.join(self.root, 'extra.sh')
+        with open(path, 'w') as f:
+            f.write('true\n')
+        for args in (('init', '-q'), ('add', 'extra.sh'), ('update-index', '--skip-worktree', 'extra.sh')):
+            subprocess.run(['git', *args], cwd=self.root, check=True)
+        os.unlink(path)
+        result = self.accept()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('runs or sources extra.sh', result.stdout)
+
     def test_a_new_file_series_win_reads_must_be_in_the_key(self):
         self.edit('scripts/windows/engine/series_win.py', 'def launch_switches_source():\n',
                   'def launch_switches_source():\n    open(os.path.join(REPO, "README.md")).close()\n')
