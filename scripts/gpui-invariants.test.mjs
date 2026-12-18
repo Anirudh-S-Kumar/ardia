@@ -2935,3 +2935,25 @@ test("the activation LaunchServices rule follows observers into helpers and igno
   assert.deepEqual(launchServicesOnActivation("g.rs", own("NSApplicationDidBecomeActiveNotification", "became_active") + "fn became_active() {\n    pids_of(bundle);\n}\n" + pids), ["g.rs: became_active reaches pids_of"]);
   assert.deepEqual(launchServicesOnActivation("h.rs", own("NSApplicationWillBecomeActiveNotification", "will_become_active") + "fn will_become_active() {\n    stage_manager::on();\n}\n"), []);
 });
+
+test("folder_watch only attaches RecursiveMode::Recursive through streams::watches on existing roots", () => {
+  const recursiveSites = rust(app).filter((path) => /\bRecursiveMode::Recursive\b/.test(production(read(path))));
+  assert.deepEqual(
+    recursiveSites,
+    [`${app}/folder_watch/notify_backend.rs`],
+    "do not attach RecursiveMode::Recursive directly; route watches through folder_watch::streams::watches so missing ancestors stay NonRecursive",
+  );
+  const backend = production(read(`${app}/folder_watch/notify_backend.rs`));
+  const restart = functionBody(backend, "restart");
+  assert.ok(restart, "notify_backend::restart exists");
+  assert.match(restart, /super::streams::watches\(&state\.roots\)/, "notify_backend::restart must plan watches through streams::watches");
+  assert.match(restart, /watcher\.watch\(&watch\.path,\s*recursive_mode\(watch\.mode\)\)/, "notify_backend::restart must translate WatchMode via recursive_mode");
+  assert.doesNotMatch(restart, /\bRecursiveMode::Recursive\b/, "notify_backend::restart must never hardcode RecursiveMode::Recursive");
+  const streams = production(read(`${app}/folder_watch/streams.rs`));
+  const streamMode = functionBody(streams, "stream_mode");
+  assert.ok(streamMode, "streams::stream_mode exists");
+  assert.match(streamMode, /root\.real == root\.stream/, "stream_mode must require root.real == root.stream before selecting WatchMode::Recursive");
+  const ancestors = functionBody(streams, "ancestor_paths");
+  assert.ok(ancestors, "streams::ancestor_paths exists");
+  assert.doesNotMatch(ancestors, /WatchMode::Recursive\s*,/, "ancestor watches stay NonRecursive");
+});
