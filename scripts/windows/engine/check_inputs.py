@@ -140,10 +140,16 @@ def script_inputs(key):
         if script in found:
             continue
         found.add(script)
-        if not script.endswith(('.sh', '.py')) or not os.path.isfile(build.checkout_path(script)):
+        if not script.endswith(('.sh', '.py')):
             continue
-        with open(build.checkout_path(script), encoding='utf-8', errors='replace') as f:
-            text = f.read()
+        full = build.checkout_path(script)
+        if os.path.isfile(full):
+            with open(full, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+        elif script in skipped:
+            text = key.git('show', f':{script}').stdout.decode('utf-8', errors='replace')
+        else:
+            continue
         folder = os.path.dirname(script)
         references = []
         for match in SCRIPT_REFERENCE.finditer(text):

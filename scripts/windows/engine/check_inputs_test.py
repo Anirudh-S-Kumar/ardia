@@ -212,6 +212,30 @@ class AcceptTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('runs or sources extra.sh', result.stdout)
 
+    def test_a_skipped_script_in_a_keyed_tree_still_exposes_transitive_unkeyed_scripts(self):
+        self.edit(
+            'scripts/windows/engine/04-series.sh',
+            'set -euo pipefail',
+            'set -euo pipefail\nsource "$AC_REPO/engine/patches/build/outer.sh"',
+        )
+        outer = os.path.join(self.root, 'engine/patches/build/outer.sh')
+        hidden = os.path.join(self.root, 'hidden.sh')
+        with open(outer, 'w') as f:
+            f.write('source "$AC_REPO/hidden.sh"\n')
+        with open(hidden, 'w') as f:
+            f.write('true\n')
+        for args in (
+            ('init', '-q'),
+            ('add', 'engine/patches/build/outer.sh', 'hidden.sh'),
+            ('update-index', '--skip-worktree', 'engine/patches/build/outer.sh', 'hidden.sh'),
+        ):
+            subprocess.run(['git', *args], cwd=self.root, check=True)
+        os.unlink(outer)
+        os.unlink(hidden)
+        result = self.accept()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('runs or sources hidden.sh', result.stdout)
+
     def test_a_new_file_series_win_reads_must_be_in_the_key(self):
         self.edit('scripts/windows/engine/series_win.py', 'def launch_switches_source():\n',
                   'def launch_switches_source():\n    open(os.path.join(REPO, "README.md")).close()\n')
